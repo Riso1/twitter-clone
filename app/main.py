@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.api.users import router as users_router
+from app.api.tweets import router as tweets_router
 from app.database import Base, engine
 from app.models import Follow, Like, Media, Tweet, User  # noqa: F401
 
@@ -11,6 +12,7 @@ app = FastAPI(
 )
 
 app.include_router(users_router)
+app.include_router(tweets_router)
 
 
 @app.on_event("startup")
