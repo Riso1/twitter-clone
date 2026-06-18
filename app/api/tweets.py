@@ -94,6 +94,57 @@ async def get_tweets_feed(
     }
 
 
+@router.post("/{tweet_id}/likes")
+async def like_tweet(
+    tweet_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    tweet_result = await session.execute(select(Tweet).where(Tweet.id == tweet_id))
+    tweet = tweet_result.scalar_one_or_none()
+
+    if tweet is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "result": False,
+                "error_type": "NotFound",
+                "error_message": "Tweet not found",
+            },
+        )
+
+    like_result = await session.execute(
+        select(Like).where(
+            Like.user_id == current_user.id,
+            Like.tweet_id == tweet_id,
+        )
+    )
+    existing_like = like_result.scalar_one_or_none()
+
+    if existing_like is None:
+        session.add(Like(user_id=current_user.id, tweet_id=tweet_id))
+        await session.commit()
+
+    return {"result": True}
+
+
+@router.delete("/{tweet_id}/likes")
+async def unlike_tweet(
+    tweet_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    await session.execute(
+        delete(Like).where(
+            Like.user_id == current_user.id,
+            Like.tweet_id == tweet_id,
+        )
+    )
+    await session.commit()
+
+    return {"result": True}
+
+
 @router.delete("/{tweet_id}")
 async def delete_tweet(
     tweet_id: int,
