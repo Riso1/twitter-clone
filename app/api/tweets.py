@@ -27,6 +27,21 @@ async def create_tweet(
     await session.commit()
     await session.refresh(tweet)
 
+    if tweet_data.tweet_media_ids:
+        medias_result = await session.execute(
+            select(Media).where(
+                Media.id.in_(tweet_data.tweet_media_ids),
+                Media.uploaded_by_id == current_user.id,
+                Media.tweet_id.is_(None),
+            )
+        )
+        medias = medias_result.scalars().all()
+
+        for media in medias:
+            media.tweet_id = tweet.id
+
+        await session.commit()
+
     return {
         "result": True,
         "tweet_id": tweet.id,
