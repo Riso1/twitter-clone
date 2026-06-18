@@ -1,12 +1,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.dependencies import get_current_user
-from app.models import Tweet, User
+from app.models import Follow, Like, Media, Tweet, User
 from app.schemas.tweet import TweetCreate
 
 router = APIRouter(prefix="/api/tweets", tags=["tweets"])
@@ -30,6 +30,67 @@ async def create_tweet(
     return {
         "result": True,
         "tweet_id": tweet.id,
+    }
+
+
+@router.get("")
+async def get_tweets_feed(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    following_subquery = (
+        select(Follow.following_id)
+        .where(Follow.follower_id == current_user.id)
+        .subquery()
+    )
+
+    tweets_result = await session.execute(
+        select(Tweet, User, func.count(Like.id).label("likes_count"))
+        .join(User, User.id == Tweet.author_id)
+        .outerjoin(Like, Like.tweet_id == Tweet.id)
+        .where(Tweet.author_id.in_(select(following_subquery)))
+        .group_by(Tweet.id, User.id)
+        .order_by(func.count(Like.id).desc(), Tweet.created_at.desc())
+    )
+    tweets_rows = tweets_result.all()
+
+    tweets = []
+
+    for tweet, author, _likes_count in tweets_rows:
+        media_result = await session.execute(
+            select(Media).where(Media.tweet_id == tweet.id)
+        )
+        medias = media_result.scalars().all()
+
+        likes_result = await session.execute(
+            select(User)
+            .join(Like, Like.user_id == User.id)
+            .where(Like.tweet_id == tweet.id)
+        )
+        liked_users = likes_result.scalars().all()
+
+        tweets.append(
+            {
+                "id": tweet.id,
+                "content": tweet.content,
+                "attachments": [media.file_path for media in medias],
+                "author": {
+                    "id": author.id,
+                    "name": author.name,
+                },
+                "likes": [
+                    {
+                        "user_id": liked_user.id,
+                        "name": liked_user.name,
+                    }
+                    for liked_user in liked_users
+                ],
+            }
+        )
+
+    return {
+        "result": True,
+        "tweets": tweets,
     }
 
 
