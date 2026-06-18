@@ -1,9 +1,8 @@
 services:
   app:
     build: .
-    container_name: twitter_clone_app
     ports:
-      - "8000:8000"
+      - "8010:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/twitter_clone
     depends_on:
@@ -11,7 +10,6 @@ services:
 
   db:
     image: postgres:16-alpine
-    container_name: twitter_clone_db
     environment:
       POSTGRES_DB: twitter_clone
       POSTGRES_USER: postgres
@@ -23,3 +21,4 @@ services:
 
 volumes:
   postgres_data:
+    
