@@ -3,6 +3,8 @@ services:
     build: .
     ports:
       - "8010:8000"
+    volumes:
+      - media_data:/app/media
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/twitter_clone
     depends_on:
@@ -21,4 +23,5 @@ services:
 
 volumes:
   postgres_data:
+  media_data:
     
