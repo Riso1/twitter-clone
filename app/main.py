@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.users import router as users_router
 from app.database import Base, engine
 from app.models import Follow, Like, Media, Tweet, User  # noqa: F401
 
@@ -8,6 +9,8 @@ app = FastAPI(
     description="Backend for Skillbox Python Advanced diploma project",
     version="0.1.0",
 )
+
+app.include_router(users_router)
 
 
 @app.on_event("startup")
