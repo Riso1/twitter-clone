@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.database import Base, engine
-from app.models import Media, Tweet, User  # noqa: F401
+from app.models import Follow, Like, Media, Tweet, User  # noqa: F401
 
 app = FastAPI(
     title="Twitter Clone API",
