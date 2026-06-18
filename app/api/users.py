@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
@@ -73,3 +73,69 @@ async def get_user_profile(
         "result": True,
         "user": await build_user_profile(user, session),
     }
+
+
+@router.post("/{user_id}/follow")
+async def follow_user(
+    user_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    if current_user.id == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "result": False,
+                "error_type": "BadRequest",
+                "error_message": "User cannot follow himself",
+            },
+        )
+
+    user_result = await session.execute(select(User).where(User.id == user_id))
+    user = user_result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "result": False,
+                "error_type": "NotFound",
+                "error_message": "User not found",
+            },
+        )
+
+    follow_result = await session.execute(
+        select(Follow).where(
+            Follow.follower_id == current_user.id,
+            Follow.following_id == user_id,
+        )
+    )
+    existing_follow = follow_result.scalar_one_or_none()
+
+    if existing_follow is None:
+        session.add(
+            Follow(
+                follower_id=current_user.id,
+                following_id=user_id,
+            )
+        )
+        await session.commit()
+
+    return {"result": True}
+
+
+@router.delete("/{user_id}/follow")
+async def unfollow_user(
+    user_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    await session.execute(
+        delete(Follow).where(
+            Follow.follower_id == current_user.id,
+            Follow.following_id == user_id,
+        )
+    )
+    await session.commit()
+
+    return {"result": True}
